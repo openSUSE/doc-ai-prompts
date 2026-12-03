@@ -7,85 +7,39 @@ description: Automate capturing screenshots and updating procedural documentatio
 
 When invoked (via `/update-screenshots` or a direct prompt to capture screenshots or update UI documentation):
 
-## 1. Execution Mode
-* **Autonomous Execution:** Do **not** pause or prompt for confirmation on intermediate steps during this session. Complete the entire workflow end-to-end autonomously.
+## 1. Prerequisites Check
+* Check if `playwright` is installed before proceeding (e.g., verify that `playwright` is resolvable via Node.js or present in `.agents/skills/update-screenshots/node_modules/playwright`).
+* **If `playwright` is NOT installed:**
+  * Stop execution.
+  * Direct the user to the installation instructions in the skill's [README.md](README.md) located at `.agents/skills/update-screenshots/README.md`.
+  * Do not proceed with browser automation until dependencies are installed.
 
-## 2. Credentials & Target Endpoint
-* If the target application URL, username or password are not provided in the user's prompt or environment variables, prompt the user **once** upfront for:
-  * Application Web UI URL (e.g., Rancher, NeuVector, Harvester, Longhorn, Grafana or a custom cluster application URL)
-  * Username and Password (if authentication is required)
-* After receiving credentials, proceed through all steps without further confirmation.
+## 2. Workflow & Authentication
+* **Autonomous Execution:** Complete the entire workflow end-to-end autonomously without pausing for intermediate confirmation.
+* **Credentials:** If the target Web UI URL, username or password are not provided, prompt the user **once** upfront.
 
-## 3. Browser Automation with Playwright
-* Use **Playwright** (`playwright` in Node.js) as the primary automation and screenshot engine.
-* The helper module at `.agents/skills/update-screenshots/scripts/capture_screenshots.js` provides the `PlaywrightClient` class:
-  ```javascript
-  const { PlaywrightClient } = require('./.agents/skills/update-screenshots/scripts/capture_screenshots.js');
+## 3. Browser Automation Engine
+* Use **Playwright** via `scripts/capture_screenshots.js`.
+* The `PlaywrightClient` helper handles:
+  * Browser launch in headless mode with **1280 × 800 px** standard viewport and self-signed TLS bypass.
+  * `genericLogin(username, password)` or standard Playwright locators.
+  * `navigate(url, options)` with stabilization wait.
+  * `addHighlight(selectors)` and `clearHighlights()`.
+  * `captureAndProcessScreenshot(outputPath, options)`.
+  * `extractUiMetadata()` for reading live DOM labels.
 
-  const client = new PlaywrightClient({
-      browserType: 'chromium', // 'chromium' (default) or 'firefox'
-      headless: true,
-      viewport: { width: 1702, height: 1109 },
-      ignoreHTTPSErrors: true // automatically accept self-signed cluster TLS certificates
-  });
+## 4. Screenshot Capture & Framing Guidelines
+* **Viewport & Sizing:** Default to **1280 × 800 px** to keep responsive navigation and controls uncollapsed. Do not force historical image sizes.
+* **Control Completeness:** Ensure all relevant UI controls (menus, buttons, selectors, tabs, labels) needed for the step are fully visible.
+* **Framing & Cropping:** Crop to component containers (`cropSelector` or `cropBox`) for dialogs, wizards or menus; use full page view when context/sidebars are relevant.
+* **Control Highlighting:** When a procedural step instructs the user to interact with a control (or combination of menus, buttons, dropdowns, tabs), frame each target control with a thin green border before capture:
+  * Use `await client.addHighlight(selectors)` (SUSE Pine Green `#30BA78`, thin 2 px frame).
+  * Call `await client.clearHighlights()` immediately after capture to reset.
+* **Overwrite:** Save processed images directly over the target image files referenced in the topic (`image::<path>[...]` in AsciiDoc or `<imagedata fileref="<path>">` in DocBook XML).
 
-  const page = await client.launch();
-  ```
-* **Authentication:**
-  * Use `await client.genericLogin(username, password)` to detect username and password inputs automatically and submit credentials.
-  * Or use explicit Playwright locator operations:
-    ```javascript
-    await page.locator('input[type="password"]').fill(password);
-    await page.locator('input:not([type="password"])').first().fill(username);
-    await page.locator('button[type="submit"]').click();
-    await page.waitForURL('**/dashboard/**', { timeout: 15000 });
-    ```
-* **Navigation & Stabilization:**
-  * Navigate using `await client.navigate(url, { waitUntil: 'domcontentloaded', waitForTimeout: 2000 })`.
-  * Wait for dynamic elements, spinners, or modals to settle before capturing.
-
-## 4. Screenshot Capture, Highlighting, Cropping & Resolution Matching
-* For each image referenced in the target topic (AsciiDoc or DocBook XML):
-  * **Identify Referenced Images:**
-    * In **AsciiDoc (`.adoc`)**: parse `image::<path>[...]` or `image:<path>[...]`.
-    * In **DocBook XML (`.xml`)**: parse `<imagedata fileref="<path>"` within `<mediaobject>`, `<figure>`, or `<informalfigure>`.
-  1. **Inspect Existing Image:** Read the dimensions (`width` × `height`) of the reference image in `en/images/<filename>.png` (or path resolved from `fileref` / macro) using Python Pillow or ImageMagick.
-  2. **Analyze Framing/Crop:** Check whether the reference image shows the full viewport, a specific modal dialog, a drawer, a wizard card, or an action menu.
-  3. **Element Highlighting:**
-     * Where the reference screenshot contains a green focus rectangle around specific UI elements, use:
-       ```javascript
-       await client.addHighlight(selector);
-       ```
-     * Highlighting uses SUSE documentation style: `#30BA78` border (4px solid, 3px border-radius, `zIndex: 9999999`).
-     * Call `await client.clearHighlights()` after capture to reset.
-  4. **Capture & Process:**
-     * Use `await client.captureAndProcessScreenshot(outputPath, options)`:
-       ```javascript
-       await client.captureAndProcessScreenshot('en/images/target-file.png', {
-           referenceImagePath: 'en/images/target-file.png', // matches target dimensions
-           cropSelector: '.custom-wizard',                 // optional element crop
-           cropBox: { x: 100, y: 150, width: 490, height: 596 } // optional explicit bounding box
-       });
-       ```
-     * Automatically crops to target bounding box and rescales to the reference resolution using Python Pillow high-quality resampling (`Image.Resampling.LANCZOS`).
-  5. **Overwrite:** Overwrite the target image file with the processed image.
-
-## 5. Procedure and Documentation Updates
-* Inspect the live DOM at each step using Playwright:
-  * Extract exact button labels, navigation titles, tab names, and field labels via `await client.extractUiMetadata()` or `page.locator(...).innerText()`.
-* Update the target topic file and any included snippets:
-  * **AsciiDoc Formatting (`.adoc`):**
-    * Use `btn:[...]` for buttons.
-    * Use `menu:[Top Menu > Submenu > Item]` for menu selections.
-    * Use bold or backticks for UI labels as prescribed by style guide.
-    * Use `kbd:[Key]` for keyboard shortcuts.
-  * **DocBook XML Formatting (`.xml`):**
-    * Use `<guibutton>Button Text</guibutton>` for clickable buttons.
-    * Use `<menuchoice><guimenu>Top Menu</guimenu><guisubmenu>Submenu</guisubmenu><guimenuitem>Item</guimenuitem></menuchoice>` for navigation paths.
-    * Use `<guilabel>Label Text</guilabel>` for input field names, checkboxes, radio options, and tab labels.
-    * Use `<keycombo><keycap>Ctrl</keycap><keycap>C</keycap></keycombo>` for keyboard shortcuts.
-    * Ensure procedural steps reside in `<procedure xml:id="pro-...">` with `<step><para>...</para></step>` elements.
-    * Ensure figures use valid DocBook 5 markup with `xml:id="fig-..."`, `<title>`, and `<mediaobject>`.
-  * **General Editorial Standards:**
-    * Align procedural steps with actual UI workflows and control types (e.g., update buttons to drop-downs or multi-select menus where applicable).
-    * Maintain SUSE Documentation Style Guide compliance.
+## 5. Documentation Synchronization
+* Inspect the live DOM at each step using `await client.extractUiMetadata()` or `page.locator(...).innerText()`.
+* Update the topic text to match actual UI labels and control types:
+  * **AsciiDoc:** Use `btn:[Button]`, `menu:[Menu > Submenu]`, `kbd:[Key]`, and bold UI labels per style guide.
+  * **DocBook XML:** Use `<guibutton>`, `<menuchoice><guimenu>...<guimenuitem>`, `<guilabel>`, `<keycombo>`.
+* Maintain SUSE Documentation Style Guide compliance and validate the document before completing.

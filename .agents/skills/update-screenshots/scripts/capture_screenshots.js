@@ -18,13 +18,13 @@ class PlaywrightClient {
      * @param {Object} options
      * @param {'chromium'|'firefox'|'webkit'} [options.browserType='chromium']
      * @param {boolean} [options.headless=true]
-     * @param {Object} [options.viewport={ width: 1702, height: 1109 }]
+     * @param {Object} [options.viewport={ width: 1280, height: 800 }]
      * @param {boolean} [options.ignoreHTTPSErrors=true]
      */
     constructor(options = {}) {
         this.browserType = options.browserType || 'chromium';
         this.headless = options.headless !== undefined ? options.headless : true;
-        this.viewport = options.viewport || { width: 1702, height: 1109 };
+        this.viewport = options.viewport || { width: 1280, height: 800 };
         this.ignoreHTTPSErrors = options.ignoreHTTPSErrors !== undefined ? options.ignoreHTTPSErrors : true;
         this.browser = null;
         this.context = null;
@@ -115,39 +115,72 @@ class PlaywrightClient {
     }
 
     /**
-     * Injects a green highlight border (#30BA78) around target elements adhering to SUSE style guide.
+     * Injects a thin green highlight border (#30BA78) around target elements adhering to SUSE style guide.
+     * Supports single or multiple elements, custom border width (default 2px for thin framing),
+     * and optional padding.
+     * @param {string|string[]} selector - CSS or XPath selector(s) to highlight
+     * @param {Object} [options]
+     * @param {string} [options.color='#30BA78'] - SUSE Pine Green
+     * @param {number} [options.borderWidth=2] - Border thickness in pixels (thin frame)
+     * @param {number} [options.padding=2] - Padding around the element in pixels
+     * @param {number} [options.borderRadius=2] - Border radius in pixels
      */
-    async addHighlight(selector) {
+    async addHighlight(selector, options = {}) {
         if (!this.page) throw new Error('Browser not launched.');
+        const {
+            color = '#30BA78',
+            borderWidth = 2,
+            padding = 2,
+            borderRadius = 2
+        } = options;
 
-        return await this.page.evaluate((sel) => {
-            let el = null;
-            if (typeof sel === 'string') {
-                if (sel.startsWith('//') || sel.startsWith('xpath:')) {
-                    const xp = sel.replace(/^xpath:/, '');
-                    el = document.evaluate(xp, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue;
-                } else {
-                    el = document.querySelector(sel);
-                }
+        const selectors = Array.isArray(selector) ? selector : [selector];
+
+        // Resolve Playwright locators to bounding boxes
+        const boxes = [];
+        for (const sel of selectors) {
+            if (typeof sel === 'object' && sel !== null && typeof sel.x === 'number') {
+                boxes.push(sel);
+                continue;
             }
-            if (!el) return null;
+            try {
+                let locator;
+                if (typeof sel === 'string') {
+                    if (sel.startsWith('xpath:')) {
+                        locator = this.page.locator(`xpath=${sel.replace(/^xpath:/, '')}`).first();
+                    } else {
+                        locator = this.page.locator(sel).first();
+                    }
+                }
+                if (locator && (await locator.count()) > 0) {
+                    const r = await locator.boundingBox();
+                    if (r) boxes.push(r);
+                }
+            } catch (err) {
+                // fallback to DOM evaluation
+            }
+        }
 
-            const r = el.getBoundingClientRect();
-            const box = document.createElement('div');
-            box.className = 'custom-agent-highlight';
-            box.style.position = 'fixed';
-            box.style.left = (r.left - 4) + 'px';
-            box.style.top = (r.top - 4) + 'px';
-            box.style.width = (r.width + 8) + 'px';
-            box.style.height = (r.height + 8) + 'px';
-            box.style.border = '4px solid #30BA78';
-            box.style.borderRadius = '3px';
-            box.style.pointerEvents = 'none';
-            box.style.zIndex = '9999999';
-            box.style.boxSizing = 'border-box';
-            document.body.appendChild(box);
-            return { x: r.left, y: r.top, width: r.width, height: r.height };
-        }, selector);
+        return await this.page.evaluate(({ rects, col, bw, pad, rad }) => {
+            const results = [];
+            for (const r of rects) {
+                const box = document.createElement('div');
+                box.className = 'custom-agent-highlight';
+                box.style.position = 'fixed';
+                box.style.left = (r.x - pad - bw) + 'px';
+                box.style.top = (r.y - pad - bw) + 'px';
+                box.style.width = (r.width + (pad + bw) * 2) + 'px';
+                box.style.height = (r.height + (pad + bw) * 2) + 'px';
+                box.style.border = `${bw}px solid ${col}`;
+                box.style.borderRadius = `${rad}px`;
+                box.style.pointerEvents = 'none';
+                box.style.zIndex = '9999999';
+                box.style.boxSizing = 'border-box';
+                document.body.appendChild(box);
+                results.push({ x: r.x, y: r.y, width: r.width, height: r.height });
+            }
+            return results.length === 1 ? results[0] : results;
+        }, { rects: boxes, col: color, bw: borderWidth, pad: padding, rad: borderRadius });
     }
 
     /**
@@ -181,11 +214,20 @@ class PlaywrightClient {
     }
 
     /**
-     * Captures a screenshot, optionally crops to a selector/box, and rescales to reference resolution.
+     * Captures a screenshot, optionally crops to a selector/box, and saves the image.
+     * Ensures all relevant WebUI controls are visible. By default does not force matching
+     * historical reference dimensions, but allows optional explicit resizing or bounding box.
      */
     async captureAndProcessScreenshot(outputPath, options = {}) {
         if (!this.page) throw new Error('Browser not launched.');
-        const { referenceImagePath = '', cropSelector = '', cropBox = null } = options;
+        const {
+            referenceImagePath = '',
+            cropSelector = '',
+            cropBox = null,
+            matchReferenceDimensions = false,
+            maxWidth = null,
+            maxHeight = null
+        } = options;
 
         let computedCropBox = cropBox;
         if (!computedCropBox && cropSelector) {
@@ -203,6 +245,9 @@ raw_path = sys.argv[1]
 output_path = sys.argv[2]
 ref_path = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] else None
 crop_json = sys.argv[4] if len(sys.argv) > 4 and sys.argv[4] else None
+match_ref = sys.argv[5].lower() == 'true' if len(sys.argv) > 5 else False
+max_w = int(sys.argv[6]) if len(sys.argv) > 6 and sys.argv[6] and sys.argv[6] != 'null' else None
+max_h = int(sys.argv[7]) if len(sys.argv) > 7 and sys.argv[7] and sys.argv[7] != 'null' else None
 
 im = Image.open(raw_path)
 
@@ -215,12 +260,19 @@ if crop_json and crop_json != "null":
     if x2 > x1 and y2 > y1:
         im = im.crop((x1, y1, x2, y2))
 
-if ref_path:
+if match_ref and ref_path:
     try:
         ref_im = Image.open(ref_path)
         im = im.resize(ref_im.size, Image.Resampling.LANCZOS)
     except Exception as e:
         print("Note: Could not match reference size:", e, file=sys.stderr)
+elif max_w or max_h:
+    # Downscale proportionally if exceeding max dimensions while preserving controls
+    curr_w, curr_h = im.size
+    ratio = min((max_w / curr_w) if max_w else 1.0, (max_h / curr_h) if max_h else 1.0)
+    if ratio < 1.0:
+        new_size = (int(curr_w * ratio), int(curr_h * ratio))
+        im = im.resize(new_size, Image.Resampling.LANCZOS)
 
 im.save(output_path)
 print(f"Saved {output_path} (size: {im.size})")
@@ -230,7 +282,10 @@ print(f"Saved {output_path} (size: {im.size})")
             tempRawPath,
             outputPath,
             referenceImagePath || '',
-            computedCropBox ? JSON.stringify(computedCropBox) : ''
+            computedCropBox ? JSON.stringify(computedCropBox) : '',
+            matchReferenceDimensions ? 'true' : 'false',
+            maxWidth ? String(maxWidth) : '',
+            maxHeight ? String(maxHeight) : ''
         ], { encoding: 'utf-8' });
 
         if (fs.existsSync(tempRawPath)) {

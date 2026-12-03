@@ -10,7 +10,7 @@
   "author": "",
   "license": "ISC",
   "type": "commonjs",
-  "dependencies": {
-    "playwright": "^1.65.1"
+  "devDependencies": {
+    "playwright": "^1.65.2"
   }
 }
