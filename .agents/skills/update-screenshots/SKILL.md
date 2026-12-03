@@ -11,7 +11,7 @@ When invoked (via `/update-screenshots` or a direct prompt to capture screenshot
 * Check if `playwright` is installed before proceeding (e.g., verify that `playwright` is resolvable via Node.js or present in `.agents/skills/update-screenshots/node_modules/playwright`).
 * **If `playwright` is NOT installed:**
   * Stop execution.
-  * Direct the user to the installation instructions in the skill's [README.md](README.md) located at `.agents/skills/update-screenshots/README.md`.
+  * Direct the user to the installation instructions in the skill's [INSTALL.md](INSTALL.md) located at `.agents/skills/update-screenshots/INSTALL.md`.
   * Do not proceed with browser automation until dependencies are installed.
 
 ## 2. Workflow & Authentication
