@@ -1,0 +1,30 @@
+# Node.js dependencies
+node_modules/
+
+# Package manager logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Playwright artifacts & cache
+test-results/
+playwright-report/
+blob-report/
+.cache/
+playwright/.cache/
+
+# Local environment & secrets
+.env
+.env.*.local
+
+# Temporary/scratch files from scripts
+*.raw.png
+*.tmp
+*~
+*.swp
+*.bak
+
+# IDE & Editor files
+.vscode/
+.idea/
