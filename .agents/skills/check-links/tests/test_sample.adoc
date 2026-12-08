@@ -1,0 +1,31 @@
+= AsciiDoc Link & Reference Test Document
+:inline-site-url: https://www.suse.com
+:nested-base: https://documentation.suse.com
+:nested-path: /guides/{sles-version}
+:chained-full-url: {nested-base}{nested-path}
+
+// Include external attribute definitions relative to this file
+include::test_attributes.adoc[]
+
+== 1. Valid Hyperlinks
+* Inline attribute resolved: link:{inline-site-url}/products[SUSE Products]
+* External included attribute resolved: link:{suse-doc-url}/sles/{sles-version}/index.html[SLES Documentation]
+* Chained/nested attribute resolved: link:{chained-full-url}/quickstart.html[Quickstart Guide]
+* Direct bare URL: https://documentation.suse.com
+
+== 2. Problematic Hyperlinks
+* Unresolved attribute: link:{unresolved-attribute}/overview.html[Broken Attribute Link]
+* URL with syntax error (double slash in path): link:{suse-doc-url}//double-slash/test.html[Double Slash Link]
+* Broken/Non-existent domain: https://broken-domain-that-does-not-exist-123456789.invalid/index.html
+
+== 3. Valid File References
+* Valid snippet inclusion:
+include::snippets/sample_snippet.adoc[]
+* Valid image reference:
+image::{common-assets-dir}/diagram.png[Sample Diagram]
+
+== 4. Broken File References
+* Missing snippet inclusion:
+include::snippets/missing_file.adoc[]
+* Missing image reference:
+image::assets/missing_image.png[Non-existent Image]

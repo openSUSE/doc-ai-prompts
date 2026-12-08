@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!ENTITY suse-doc-url "https://documentation.suse.com">
+<!ENTITY sles-version "15-SP5">
+<!ENTITY assets-dir "assets">
