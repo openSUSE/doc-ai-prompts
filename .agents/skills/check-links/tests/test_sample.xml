@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE article [
+  <!-- External entity declarations relative to this file -->
+  <!ENTITY % ext-entities SYSTEM "test_entities.ent">
+  %ext-entities;
+
+  <!-- Inline entity declarations -->
+  <!ENTITY inline-url "https://www.suse.com">
+]>
+<article xmlns="http://docbook.org/ns/docbook"
+         xmlns:xlink="http://www.w3.org/1999/xlink"
+         xmlns:xi="http://www.w3.org/2001/XInclude"
+         version="5.0"
+         xml:id="art-test-links">
+  <title>DocBook Link and File Reference Test</title>
+
+  <section xml:id="sec-valid-hyperlinks">
+    <title>Valid Hyperlinks</title>
+    <para>
+      External entity link: <link xlink:href="&suse-doc-url;/sles/&sles-version;/index.html">SLES Doc</link>.
+    </para>
+    <para>
+      Inline entity link: <link xlink:href="&inline-url;/products">Products</link>.
+    </para>
+    <para>
+      Direct ulink: <ulink url="https://documentation.suse.com">Documentation Portal</ulink>.
+    </para>
+  </section>
+
+  <section xml:id="sec-problematic-hyperlinks">
+    <title>Problematic Hyperlinks</title>
+    <para>
+      Unresolved entity link: <link xlink:href="&missing-entity;/page.html">Broken Entity Link</link>.
+    </para>
+    <para>
+      Double slash syntax error: <link xlink:href="&suse-doc-url;//syntax-error.html">Double Slash</link>.
+    </para>
+    <para>
+      Dead/Invalid domain: <link xlink:href="https://broken-domain-that-does-not-exist-123456789.invalid/index.html">Dead URL</link>.
+    </para>
+  </section>
+
+  <section xml:id="sec-file-references">
+    <title>File References</title>
+    <!-- Valid file references -->
+    <para>
+      <xi:include href="snippets/sample_snippet.xml"/>
+    </para>
+    <mediaobject>
+      <imageobject>
+        <imagedata fileref="&assets-dir;/diagram.png" format="PNG"/>
+      </imageobject>
+    </mediaobject>
+
+    <!-- Broken file references -->
+    <para>
+      <xi:include href="snippets/non_existent_snippet.xml"/>
+    </para>
+    <mediaobject>
+      <imageobject>
+        <imagedata fileref="assets/non_existent_image.png" format="PNG"/>
+      </imageobject>
+    </mediaobject>
+  </section>
+</article>

@@ -1,0 +1,3 @@
+= Sample Snippet
+
+This is a valid included snippet used for link-checking test fixtures.
