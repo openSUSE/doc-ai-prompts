@@ -29,7 +29,7 @@ After following the installation steps in [INSTALL.md](INSTALL.md):
 3. (Optional) Ensure no unrelated files are pinned in the chat context to keep the task focused on the active file.
 4. Invoke the desired skill (for example, `review-style`):
    * For Google Antigravity, enter `/<skill-name>` (for example, `/review-style`).
-   * For Google Gemini, type `@<skill-name>` (for example, `@review-style`) and enter the related `SKILL.md` file.
+   * For Gemini Code Assist, type `@<skill-name>` and enter the related `SKILL.md` file (for example, `@review-style/SKILL.md`) 
 
    The coding assistant executes the skill.
    In the panel, you see the reasoning for suggested changes.
