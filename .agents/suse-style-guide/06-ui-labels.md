@@ -1,5 +1,5 @@
 ---
-applyTo: "**/*.{adoc,xml}"
+applyTo: "{**/tasks/*.adoc,**/tasks/*.xml}"
 ---
 # User Interface References
 Ensure UI references remain technically accurate and easy to scan.

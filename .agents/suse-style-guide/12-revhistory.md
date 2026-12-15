@@ -1,5 +1,5 @@
 ---
-applyTo: "**/*.{adoc,xml}"
+applyTo: "{**/*-docinfo.xml,**/*.asm.xml,**/revhistory*.xml}"
 ---
 # Add revision history
 When making significant changes to a document, such as adding or deleting features, updating images, fixing broken links or modifying metadata, you must check whether the document's revision history is updated with a brief description and the current date.

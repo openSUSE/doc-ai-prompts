@@ -7,6 +7,12 @@ Adhere strictly to the principles, formatting requirements and editorial constra
 
 ---
 
+## Quick Style Checks and In-depth Analysis
+For quick, overall style checks, inspect [`Style-Guide-onefile.md`](Style-Guide-onefile.md).
+For in-depth rules on a specific category, refer to the numbered topics below.
+
+---
+
 ## 1. Role, Audience and Source Formatting
 Foundational instructions defining editor responsibilities, audience targeting and source file integrity.
 
